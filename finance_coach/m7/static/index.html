@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>M7 持仓复盘台</title>
+<style>
+  :root {
+    --bg: #0f1420;
+    --panel: #171e2e;
+    --panel-2: #1d2638;
+    --line: #2a3550;
+    --text: #e6ebf5;
+    --muted: #8b97b0;
+    --accent: #4c8dff;
+    --ok: #34c77b;
+    --warn: #e8b339;
+    --err: #ef5f6b;
+    --skip: #6b7691;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 16px; margin: 0 16px 0 0; font-weight: 600; }
+  header .spacer { flex: 1; }
+  input[type="date"], input[type="text"] {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 10px; font-size: 13px;
+  }
+  label.check { color: var(--muted); display: flex; align-items: center; gap: 6px; user-select: none; }
+  button {
+    background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+    padding: 8px 16px; font-size: 13px; cursor: pointer; font-weight: 600;
+  }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.ghost { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
+
+  main {
+    display: grid; grid-template-columns: 300px 1fr; gap: 16px;
+    padding: 16px 20px; height: calc(100vh - 57px);
+  }
+  .col { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px; display: flex; flex-direction: column; min-height: 0;
+  }
+  .card h2 {
+    font-size: 13px; color: var(--muted); margin: 0 0 10px; font-weight: 600;
+    letter-spacing: .5px; text-transform: uppercase;
+  }
+  .scroll { overflow: auto; min-height: 0; }
+
+  .report-item {
+    padding: 10px 12px; border: 1px solid transparent; border-radius: 9px;
+    cursor: pointer; margin-bottom: 6px; background: var(--panel-2);
+  }
+  .report-item:hover { border-color: var(--line); }
+  .report-item.active { border-color: var(--accent); }
+  .report-item .d { font-weight: 600; }
+  .report-item .m { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .badge {
+    display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px;
+    margin-left: 6px; vertical-align: middle;
+  }
+  .b-success { background: rgba(52,199,123,.15); color: var(--ok); }
+  .b-degraded { background: rgba(232,179,57,.15); color: var(--warn); }
+  .b-failed { background: rgba(239,95,107,.15); color: var(--err); }
+
+  #steps { margin-bottom: 14px; }
+  .step {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    border-left: 3px solid var(--line); background: var(--panel-2);
+    border-radius: 0 8px 8px 0; margin-bottom: 6px; font-size: 13px;
+  }
+  .step .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--skip); flex: none; }
+  .step.success { border-left-color: var(--ok); } .step.success .dot { background: var(--ok); }
+  .step.degraded { border-left-color: var(--warn); } .step.degraded .dot { background: var(--warn); }
+  .step.failed { border-left-color: var(--err); } .step.failed .dot { background: var(--err); }
+  .step.skipped { opacity: .7; }
+  .step .name { font-weight: 600; }
+  .step .detail { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .step .ms { margin-left: auto; color: var(--muted); font-size: 12px; flex: none; }
+
+  .report {
+    flex: 1; overflow: auto; margin: 0; padding: 20px 24px;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text);
+  }
+  .markdown h1 { font-size: 18px; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .markdown h2 { font-size: 15px; margin: 20px 0 10px; }
+  .markdown h3 { font-size: 13.5px; margin: 14px 0 8px; color: var(--muted); }
+  .markdown p { margin: 8px 0; color: #d3dbeb; }
+  .markdown ul, .markdown ol { margin: 8px 0; padding-left: 22px; }
+  .markdown li { margin: 5px 0; }
+  .markdown strong { color: #fff; }
+  .markdown code {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 5px;
+    padding: 1px 5px; font-size: 12px;
+  }
+  .markdown hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+  .markdown blockquote {
+    margin: 12px 0 0; padding: 8px 12px; border-left: 3px solid var(--warn);
+    background: rgba(232,179,57,.08); color: #e6d3a3; border-radius: 0 8px 8px 0;
+  }
+  .table-wrap {
+    overflow-x: auto; margin: 10px 0 14px;
+    border: 1px solid var(--line); border-radius: 10px;
+  }
+  .markdown table { border-collapse: collapse; width: 100%; font-size: 12.5px; white-space: nowrap; }
+  .markdown th {
+    background: #222c42; color: var(--muted); font-weight: 600;
+    padding: 9px 12px; text-align: left;
+  }
+  .markdown td { padding: 8px 12px; border-top: 1px solid var(--line); }
+  .markdown tbody tr:nth-child(even) { background: rgba(255,255,255,.02); }
+  .markdown tbody tr:hover { background: rgba(76,141,255,.08); }
+  .markdown th.a-right, .markdown td.a-right {
+    text-align: right; font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .markdown th.a-center, .markdown td.a-center { text-align: center; }
+  .empty { color: var(--muted); padding: 24px; text-align: center; }
+  .run-row { font-size: 12px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+  .run-row:last-child { border-bottom: 0; }
+  .run-row .t { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>持仓复盘台 <span style="color:var(--muted);font-weight:400">M7</span></h1>
+  <input type="date" id="date" />
+  <label class="check"><input type="checkbox" id="useLlm" /> 用 LLM 生成摘要（失败自动降级模板）</label>
+  <button id="runBtn">生成 / 重跑该日报告</button>
+  <div class="spacer"></div>
+  <button class="ghost" id="refreshBtn">刷新</button>
+</header>
+
+<main>
+  <div class="col">
+    <div class="card" style="flex:1.2">
+      <h2>报告日期</h2>
+      <div class="scroll" id="reportList"><div class="empty">加载中…</div></div>
+    </div>
+    <div class="card" style="flex:1">
+      <h2>最近运行</h2>
+      <div class="scroll" id="runList"><div class="empty">暂无</div></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card" id="stepsCard" style="display:none; flex:none">
+      <h2>运行步骤</h2>
+      <div id="steps"></div>
+    </div>
+    <div class="card" style="flex:1">
+      <h2 id="reportTitle">报告内容</h2>
+      <div class="report markdown" id="report"><span class="empty">从左侧选择日期，或点右上角生成今日报告。</span></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let labels = { step: {}, status: {} };
+let currentDate = null;
+let running = false;
+
+function badge(status) {
+  const text = labels.status[status] || status;
+  return `<span class="badge b-${status}">${text}</span>`;
+}
+
+async function loadConfig() {
+  const cfg = await fetch("/api/config").then(r => r.json());
+  labels.step = cfg.step_labels || {};
+  labels.status = cfg.status_labels || {};
+  $("date").value = cfg.default_date;
+}
+
+async function loadReports(selectDate) {
+  const items = await fetch("/api/reports").then(r => r.json());
+  const box = $("reportList");
+  if (!items.length) {
+    box.innerHTML = `<div class="empty">还没有报告，点右上角生成。</div>`;
+    return;
+  }
+  box.innerHTML = "";
+  for (const it of items) {
+    const div = document.createElement("div");
+    div.className = "report-item" + (it.report_date === currentDate ? " active" : "");
+    div.innerHTML = `<div class="d">${it.report_date}${badge(it.status)}</div>
+      <div class="m">${it.summary_source === "llm" ? "LLM 摘要" : "模板摘要"} · ${it.updated_at || ""}</div>`;
+    div.onclick = () => loadReport(it.report_date);
+    box.appendChild(div);
+  }
+  if (selectDate) await loadReport(selectDate);
+  else if (!currentDate) await loadReport(items[0].report_date);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function inlineMd(s) {
+  let t = escapeHtml(s);
+  t = t.replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`);
+  t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  return t;
+}
+
+function alignOf(c) {
+  const left = c.startsWith(":"), right = c.endsWith(":");
+  if (left && right) return "center";
+  if (right) return "right";
+  if (left) return "left";
+  return "";
+}
+
+// 轻量 Markdown 渲染：标题、列表、GFM 表格（含对齐）、引用、分隔线、段落。
+// 所有文本先经 escapeHtml，报告内容不会被当作 HTML 注入。
+function renderMarkdown(md) {
+  const lines = String(md).replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let list = null;
+  const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  const splitRow = (r) =>
+    r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+
+    // 表格：当前行含 |，且下一行是 |---| 分隔行
+    if (lines[i].includes("|") && i + 1 < lines.length
+        && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1])
+        && lines[i + 1].includes("-")) {
+      closeList();
+      const head = splitRow(lines[i]);
+      const aligns = splitRow(lines[i + 1]).map(alignOf);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim() !== "" && lines[i].includes("|")) {
+        rows.push(splitRow(lines[i]));
+        i++;
+      }
+      let html = `<div class="table-wrap"><table><thead><tr>`;
+      head.forEach((h, c) => {
+        const a = aligns[c] ? ` class="a-${aligns[c]}"` : "";
+        html += `<th${a}>${inlineMd(h)}</th>`;
+      });
+      html += `</tr></thead><tbody>`;
+      for (const r of rows) {
+        html += `<tr>`;
+        for (let c = 0; c < head.length; c++) {
+          const a = aligns[c] ? ` class="a-${aligns[c]}"` : "";
+          html += `<td${a}>${inlineMd(r[c] ?? "")}</td>`;
+        }
+        html += `</tr>`;
+      }
+      out.push(html + `</tbody></table></div>`);
+      continue;
+    }
+
+    if (t === "") { closeList(); continue; }
+
+    const h = t.match(/^(#{1,4})\s+(.*)$/);
+    if (h) {
+      closeList();
+      const lv = h[1].length;
+      out.push(`<h${lv}>${inlineMd(h[2])}</h${lv}>`);
+      continue;
+    }
+
+    if (/^(-{3,}|\*{3,})$/.test(t)) { closeList(); out.push("<hr/>"); continue; }
+
+    if (/^>\s?/.test(t)) {
+      closeList();
+      out.push(`<blockquote>${inlineMd(t.replace(/^>\s?/, ""))}</blockquote>`);
+      continue;
+    }
+
+    const ul = t.match(/^[-*+]\s+(.*)$/);
+    if (ul) {
+      if (list !== "ul") { closeList(); out.push("<ul>"); list = "ul"; }
+      out.push(`<li>${inlineMd(ul[1])}</li>`);
+      continue;
+    }
+
+    const ol = t.match(/^\d+[.)]\s+(.*)$/);
+    if (ol) {
+      if (list !== "ol") { closeList(); out.push("<ol>"); list = "ol"; }
+      out.push(`<li>${inlineMd(ol[1])}</li>`);
+      continue;
+    }
+
+    closeList();
+    out.push(`<p>${inlineMd(t)}</p>`);
+  }
+  closeList();
+  return out.join("\n");
+}
+
+async function loadReport(date) {
+  currentDate = date;
+  document.querySelectorAll(".report-item").forEach(el => el.classList.remove("active"));
+  $("reportTitle").textContent = `${date} 复盘报告`;
+  const resp = await fetch(`/api/reports/${encodeURIComponent(date)}`);
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    $("report").textContent = `读取失败：${err.detail || resp.status}`;
+    return;
+  }
+  const data = await resp.json();
+  $("report").innerHTML = data.report_md
+    ? renderMarkdown(data.report_md)
+    : `<span class="empty">（无 Markdown 内容）</span>`;
+  document.querySelectorAll(".report-item").forEach(el => {
+    if (el.querySelector(".d")?.textContent.startsWith(date)) el.classList.add("active");
+  });
+}
+
+async function loadRuns() {
+  const runs = await fetch("/api/runs?limit=10").then(r => r.json());
+  const box = $("runList");
+  if (!runs.length) { box.innerHTML = `<div class="empty">暂无运行记录</div>`; return; }
+  box.innerHTML = "";
+  for (const r of runs) {
+    const div = document.createElement("div");
+    div.className = "run-row";
+    const n = (r.steps || []).length;
+    div.innerHTML = `<div>${r.report_date} ${badge(r.status)} · ${r.trigger_type}</div>
+      <div class="t">${r.started_at || ""} · ${n} 步${r.error ? " · " + r.error : ""}</div>`;
+    box.appendChild(div);
+  }
+}
+
+function setRunning(on) {
+  running = on;
+  $("runBtn").disabled = on;
+  $("runBtn").textContent = on ? "运行中…" : "生成 / 重跑该日报告";
+}
+
+function addStep(step) {
+  $("stepsCard").style.display = "";
+  const box = $("steps");
+  const row = document.createElement("div");
+  row.className = `step ${step.status || ""}`;
+  const name = labels.step[step.name] || step.name;
+  const ms = step.duration_ms == null ? "" : `${step.duration_ms} ms`;
+  row.innerHTML = `<span class="dot"></span>
+    <span class="name">${name}</span>
+    <span class="detail">${step.detail || ""}</span>
+    <span class="ms">${ms}</span>`;
+  box.appendChild(row);
+}
+
+function runStream() {
+  if (running) return;
+  const date = $("date").value;
+  if (!date) { alert("请选择日期"); return; }
+  const useLlm = $("useLlm").checked ? 1 : 0;
+
+  $("steps").innerHTML = "";
+  $("stepsCard").style.display = "";
+  setRunning(true);
+
+  let finished = false;
+  const es = new EventSource(
+    `/api/run/stream?date=${encodeURIComponent(date)}&use_llm=${useLlm}`
+  );
+
+  es.addEventListener("step", (e) => addStep(JSON.parse(e.data)));
+  es.addEventListener("done", async (e) => {
+    finished = true;
+    const d = JSON.parse(e.data);
+    addStep({ name: "完成", status: d.status === "success" ? "success" : "degraded",
+              detail: d.warnings?.join("；") || d.error || "", duration_ms: null });
+    es.close();
+    setRunning(false);
+    await loadReports(date);
+    await loadRuns();
+  });
+  es.addEventListener("fatal", (e) => {
+    finished = true;
+    const d = JSON.parse(e.data);
+    addStep({ name: "致命错误", status: "failed", detail: d.error });
+    es.close();
+    setRunning(false);
+  });
+  es.onerror = () => {
+    // done/fatal 已主动 close；只有异常断线才走到这里
+    if (!finished) {
+      addStep({ name: "连接中断", status: "failed", detail: "服务异常、日期非法或该日已有任务在跑" });
+      setRunning(false);
+    }
+    es.close();
+  };
+}
+
+$("runBtn").onclick = runStream;
+$("refreshBtn").onclick = () => { loadReports(); loadRuns(); };
+
+(async function init() {
+  try {
+    await loadConfig();
+    await loadReports();
+    await loadRuns();
+  } catch (e) {
+    $("report").textContent = "初始化失败：" + e;
+  }
+})();
+</script>
+</body>
+</html>

@@ -275,6 +275,25 @@ def _step_record(steps, name: str, status: str, detail: str = "",
     })
 
 
+class _ObservableList(list):
+    """steps 列表：每次 append 新步骤时回调 on_append，供 Web/SSE 实时推送。
+
+    回调异常被吞掉，避免监控逻辑影响主工作流；不传回调时行为与普通 list 一致。
+    """
+
+    def __init__(self, iterable=(), on_append=None):
+        super().__init__(iterable)
+        self._on_append = on_append
+
+    def append(self, item):
+        super().append(item)
+        if self._on_append is not None:
+            try:
+                self._on_append(item)
+            except Exception:
+                pass
+
+
 def run_daily(
     report_date: str | None = None,
     *,
@@ -286,7 +305,10 @@ def run_daily(
     trigger_type: str = "manual",
     sync_enabled: bool = True,
     report_dir: Path | str | None = None,
+    on_event=None,
 ) -> dict:
+    """执行每日工作流。on_event 可选，每产生一个步骤记录就以 step dict 回调，
+    供 M7 Web 层通过 SSE 推送；终态由返回值表达，回调只负责增量步骤。"""
     import time
 
     date = validate_date(report_date or datetime.now().date().isoformat())
@@ -300,7 +322,15 @@ def run_daily(
 
     run_id = uuid.uuid4().hex[:12]
     started_at = now_iso()
-    steps: list[dict] = []
+
+    def _emit_step(step: dict) -> None:
+        if on_event is not None:
+            try:
+                on_event(step)
+            except Exception:
+                pass
+
+    steps = _ObservableList(on_append=_emit_step)
     warnings: list[str] = []
     conn = finance_db.connect(db_path)
 
