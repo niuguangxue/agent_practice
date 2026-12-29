@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+
+# 运行期数据（checkpoint、报告、日志）
+data/
+*.db
+*.sqlite*
+*.log
