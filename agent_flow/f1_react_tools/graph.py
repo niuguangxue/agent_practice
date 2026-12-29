@@ -67,7 +67,13 @@ def count_tool_rounds(messages: list) -> int:
     )
 
 
-def build_react_graph(model, tools, *, max_tool_rounds: int = DEFAULT_MAX_TOOL_ROUNDS):
+def build_react_graph(
+    model,
+    tools,
+    *,
+    max_tool_rounds: int = DEFAULT_MAX_TOOL_ROUNDS,
+    checkpointer=None,
+):
     bound_model = model.bind_tools(tools)
 
     def agent_node(state: MessagesState) -> dict:
@@ -102,7 +108,8 @@ def build_react_graph(model, tools, *, max_tool_rounds: int = DEFAULT_MAX_TOOL_R
     )
     graph.add_edge("tools", "agent")
 
-    return graph.compile()
+    # F2 起可传入 SqliteSaver；不传时行为与 F1 完全一致（无持久化）。
+    return graph.compile(checkpointer=checkpointer)
 
 
 def extract_tool_calls(messages: list) -> list[dict]:

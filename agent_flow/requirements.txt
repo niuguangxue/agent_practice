@@ -1,7 +1,6 @@
-# F0–F1 依赖（当前环境均已安装）
+# F0–F2 依赖（当前环境均已安装）
 langgraph>=1.3,<2.0
 langchain-openai>=1.8,<2.0
+langgraph-checkpoint-sqlite>=3.2,<4.0
 
-# F2 起追加：
-# langgraph-checkpoint-sqlite>=3.2,<4.0
 # F7 起追加：fastapi、uvicorn、httpx

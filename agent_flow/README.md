@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | F0 | [图基础](./f0_graph_basics/) | State/节点/边/条件路由/reducer/重试环 | ✅ |
 | F1 | [Agent 工具循环](./f1_react_tools/) | `bind_tools`、ToolNode、ReAct 循环、熔断、只读护栏 | ✅ |
-| F2 | 持久化与恢复 | SqliteSaver、`thread_id`、checkpoint、跨进程续跑 | ⬜ |
+| F2 | [持久化与恢复](./f2_checkpoint/) | SqliteSaver、`thread_id`、checkpoint、跨进程续跑 | ✅ |
 | F3 | 人机协同 | `interrupt`、`Command(resume=...)`、审批与改数 | ⬜ |
 | F4 | 可靠性 | 重试退避、幂等、事务、检查点重放、故障注入 | ⬜ |
 | F5 | 可观测与评估 | trace、token/耗时、黄金集回归 | ⬜ |
