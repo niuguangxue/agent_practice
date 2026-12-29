@@ -140,8 +140,12 @@ def run_agent(
     tools=None,
     data_dir: str | None = None,
     max_tool_rounds: int = DEFAULT_MAX_TOOL_ROUNDS,
+    callbacks=None,
 ) -> dict:
-    """运行单次问答。model/tools 可注入（测试用脚本模型和离线工具）。"""
+    """运行单次问答。model/tools 可注入（测试用脚本模型和离线工具）。
+
+    callbacks 会透传给 LangGraph（F5 用于 token/耗时观测），默认无。
+    """
     if model is None:
         from common.model import build_chat_model
         model = build_chat_model()
@@ -153,10 +157,14 @@ def run_agent(
     # 图引擎层兜底：每轮约 2 个 super-step，再加 agent 熔断消息的余量。
     recursion_limit = max_tool_rounds * 2 + 6
 
+    config = {"recursion_limit": recursion_limit}
+    if callbacks:
+        config["callbacks"] = callbacks
+
     try:
         final_state = app.invoke(
             {"messages": [("user", question)]},
-            config={"recursion_limit": recursion_limit},
+            config=config,
         )
     except Exception as exc:  # 含 GraphRecursionError 等，统一结构化返回
         return {

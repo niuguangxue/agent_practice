@@ -12,10 +12,10 @@
 | F1 | [Agent 工具循环](./f1_react_tools/) | `bind_tools`、ToolNode、ReAct 循环、熔断、只读护栏 | ✅ |
 | F2 | [持久化与恢复](./f2_checkpoint/) | SqliteSaver、`thread_id`、checkpoint、跨进程续跑 | ✅ |
 | F3 | [人机协同](./f3_hitl/) | `interrupt`、`Command(resume=...)`、审批与改数 | ✅ |
-| F4 | 可靠性 | 重试退避、幂等、事务、检查点重放、故障注入 | ⬜ |
-| F5 | 可观测与评估 | trace、token/耗时、黄金集回归 | ⬜ |
-| F6 | 规划与子图（可选） | 子图、supervisor / plan-execute、上下文隔离 | ⬜ |
-| F7 | 服务化与上线 | FastAPI/SSE、后台 worker、Docker、定时、备份 | ⬜ |
+| F4 | [可靠性](./f4_reliability/) | 重试退避、幂等键、检查点重放、租约锁、故障注入 | ✅ |
+| F5 | [可观测与评估](./f5_observability_eval/) | trace、token/耗时、黄金集回归、基线对比 | ✅ |
+| F6 | [规划与子图](./f6_planning_subgraphs/) | 子图、supervisor / plan-execute、上下文隔离 | ✅ |
+| F7 | [服务化](./f7_service/) | FastAPI/SSE、后台 worker、任务持久化、幂等与认领锁 | ✅ |
 
 每阶独立目录、可运行 demo、离线测试和简要 README。
 

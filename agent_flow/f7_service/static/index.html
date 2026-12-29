@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>F7 持仓研究任务台</title>
+<style>
+  :root {
+    --bg: #0f1420; --panel: #171e2e; --panel2: #1e2740; --line: #2a3550;
+    --text: #e6ebf5; --muted: #93a0bd; --green: #46c47c; --red: #ef6a6a;
+    --blue: #5b8def; --yellow: #e0b341;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+  .wrap { max-width: 980px; margin:0 auto; padding:20px 16px 60px; }
+  h1 { font-size:20px; margin:8px 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:18px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:16px; margin-bottom:16px; }
+  textarea { width:100%; min-height:74px; resize:vertical; background:var(--panel2);
+    border:1px solid var(--line); border-radius:8px; color:var(--text);
+    padding:10px 12px; font-size:15px; }
+  textarea:focus, input:focus { outline:none; border-color:var(--blue); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  input { background:var(--panel2); border:1px solid var(--line); border-radius:8px;
+    color:var(--text); padding:8px 10px; font-size:13px; }
+  button { background:var(--blue); color:#fff; border:0; border-radius:8px;
+    padding:9px 18px; font-size:14px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .hint { color:var(--muted); font-size:12px; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  @media (max-width:760px){ .grid { grid-template-columns:1fr; } }
+  .status { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; }
+  .s-queued{background:#3a4358;color:#cfd8ee;} .s-running{background:#27406b;color:#bcd2ff;}
+  .s-succeeded{background:#1f4533;color:#9be7bd;} .s-failed{background:#4a2626;color:#ffb4b4;}
+  .timeline { list-style:none; margin:0; padding:0; max-height:300px; overflow:auto; }
+  .timeline li { padding:7px 0 7px 18px; border-left:2px solid var(--line);
+    position:relative; font-size:13px; color:var(--muted); }
+  .timeline li::before { content:""; position:absolute; left:-5px; top:13px;
+    width:8px; height:8px; border-radius:50%; background:var(--blue); }
+  .timeline li.done::before { background:var(--green); }
+  .timeline li.fail::before { background:var(--red); }
+  .timeline .node { color:var(--text); font-weight:600; }
+  .report { background:var(--panel2); border:1px solid var(--line); border-radius:8px;
+    padding:14px 16px; }
+  .report h1,.report h2,.report h3 { font-size:16px; margin:14px 0 8px; }
+  .report h1:first-child { margin-top:0; }
+  .report ul { margin:6px 0; padding-left:22px; }
+  .report blockquote { border-left:3px solid var(--line); margin:10px 0 0;
+    padding:4px 12px; color:var(--muted); font-size:12px; }
+  .report code { background:#0c1120; padding:1px 5px; border-radius:4px; }
+  .jobs { font-size:13px; }
+  .jobs .item { padding:8px 10px; border:1px solid var(--line); border-radius:8px;
+    margin-bottom:8px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
+  .jobs .item:hover, .jobs .item.active { border-color:var(--blue); background:var(--panel2); }
+  .jobs .req { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+  .empty { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>F7 持仓研究任务台</h1>
+  <div class="sub">提交后由后台 Worker 执行 F6 规划/子图，SSE 实时回传节点进度。只读数据，不构成投资建议。</div>
+
+  <div class="card">
+    <textarea id="req" placeholder="例如：看下总资产、513050 和 518880，以及累计已实现盈亏。"></textarea>
+    <div class="row">
+      <button id="submit">提交研究任务</button>
+      <input id="idem" placeholder="幂等键（可选，相同键不重复执行）" style="flex:1;min-width:200px" />
+      <span class="hint" id="createInfo"></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row" style="margin-top:0;margin-bottom:10px;justify-content:space-between">
+        <strong>执行进度</strong>
+        <span id="jobStatus" class="status s-queued">未提交</span>
+      </div>
+      <ul class="timeline" id="timeline"><li class="empty">暂无事件</li></ul>
+    </div>
+    <div class="card">
+      <strong>最近任务</strong>
+      <div class="jobs" id="jobList" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>研究报告</strong>
+    <div id="report" class="report" style="margin-top:10px">
+      <span class="empty">任务完成后在此展示。</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let currentES = null;
+let currentJob = null;
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => (
+    {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function inlineMd(s) {
+  return escapeHtml(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+function renderMarkdown(text) {
+  const lines = String(text || "").split("\n");
+  let html = "", inList = false;
+  const closeList = () => { if (inList) { html += "</ul>"; inList = false; } };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { closeList(); continue; }
+    if (line.startsWith("### ")) { closeList(); html += `<h3>${inlineMd(line.slice(4))}</h3>`; }
+    else if (line.startsWith("## ")) { closeList(); html += `<h2>${inlineMd(line.slice(3))}</h2>`; }
+    else if (line.startsWith("# ")) { closeList(); html += `<h1>${inlineMd(line.slice(2))}</h1>`; }
+    else if (line.startsWith("> ")) { closeList(); html += `<blockquote>${inlineMd(line.slice(2))}</blockquote>`; }
+    else if (line.startsWith("- ")) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${inlineMd(line.slice(2))}</li>`;
+    } else { closeList(); html += `<p>${inlineMd(line)}</p>`; }
+  }
+  closeList();
+  return html;
+}
+
+function setStatus(status) {
+  const el = $("jobStatus");
+  el.className = "status s-" + status;
+  const map = {queued:"排队中", running:"执行中", succeeded:"已完成", failed:"失败"};
+  el.textContent = map[status] || status;
+}
+function addEvent(type, payload) {
+  const ul = $("timeline");
+  if (ul.querySelector(".empty")) ul.innerHTML = "";
+  const li = document.createElement("li");
+  if (type === "completed") li.className = "done";
+  if (type === "failed") li.className = "fail";
+  let text = type;
+  if (type === "node") text = `节点 ${payload.node || ""} ${payload.audit ? "· " + payload.audit : ""}`;
+  else if (type === "completed") text = `完成（${payload.status || ""}，${payload.findings_count ?? 0} 项结果）`;
+  else if (type === "failed") text = "失败：" + (payload.error || "");
+  else if (type === "started") text = "开始执行";
+  else if (type === "queued") text = "已入队";
+  li.innerHTML = inlineMd(text);
+  ul.appendChild(li);
+  ul.scrollTop = ul.scrollHeight;
+}
+
+async function refreshList(activeId) {
+  const r = await fetch("/api/jobs?limit=15");
+  const data = await r.json();
+  const box = $("jobList");
+  if (!data.jobs.length) { box.innerHTML = '<span class="empty">暂无任务</span>'; return; }
+  box.innerHTML = "";
+  for (const j of data.jobs) {
+    const div = document.createElement("div");
+    div.className = "item" + (j.job_id === activeId ? " active" : "");
+    div.innerHTML = `<span class="req">${escapeHtml(j.request)}</span>
+      <span class="status s-${j.status}">${j.status}</span>`;
+    div.onclick = () => selectJob(j.job_id);
+    box.appendChild(div);
+  }
+}
+
+async function loadReport(jobId) {
+  const r = await fetch(`/api/jobs/${jobId}`);
+  if (!r.ok) return;
+  const j = await r.json();
+  setStatus(j.status);
+  if (j.status === "failed") {
+    $("report").innerHTML = `<blockquote>任务失败：${escapeHtml(j.error || "")}</blockquote>`;
+  } else if (j.result && j.result.report) {
+    $("report").innerHTML = renderMarkdown(j.result.report);
+  }
+}
+
+function selectJob(jobId) {
+  if (currentES) currentES.close();
+  currentJob = jobId;
+  $("timeline").innerHTML = "";
+  $("report").innerHTML = '<span class="empty">执行中…</span>';
+  setStatus("queued");
+  refreshList(jobId);
+
+  currentES = new EventSource(`/api/jobs/${jobId}/stream`);
+  const types = ["queued","started","node","completed","failed","done"];
+  for (const t of types) {
+    currentES.addEventListener(t, (e) => {
+      if (t === "done") { currentES.close(); loadReport(jobId); refreshList(jobId); return; }
+      let payload = {};
+      try { payload = JSON.parse(e.data || "{}"); } catch (_) {}
+      // 服务端事件信封里还有一层 payload；SSE data 是整行 event 记录。
+      const inner = payload.payload || payload;
+      if (t === "completed" || t === "failed") setStatus(t === "completed" ? "succeeded" : "failed");
+      addEvent(t, inner);
+      if (t === "completed" || t === "failed") { loadReport(jobId); refreshList(jobId); }
+    });
+  }
+  currentES.onerror = () => { /* 终态后服务端关闭属正常；报告由 loadReport 兜底 */ };
+}
+
+$("submit").onclick = async () => {
+  const request = $("req").value.trim();
+  if (!request) { $("createInfo").textContent = "请先输入内容"; return; }
+  $("submit").disabled = true;
+  $("createInfo").textContent = "提交中…";
+  try {
+    const body = { request };
+    const idem = $("idem").value.trim();
+    if (idem) body.idempotency_key = idem;
+    const r = await fetch("/api/jobs", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    $("createInfo").textContent = j.created ? "已创建 " + j.job_id : "幂等命中已有任务 " + j.job_id;
+    selectJob(j.job_id);
+    refreshList(j.job_id);
+  } catch (e) {
+    $("createInfo").textContent = "提交失败：" + e;
+  } finally {
+    $("submit").disabled = false;
+  }
+};
+
+refreshList();
+setInterval(() => refreshList(currentJob), 4000);
+</script>
+</body>
+</html>

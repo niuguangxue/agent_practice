@@ -3,4 +3,7 @@ langgraph>=1.3,<2.0
 langchain-openai>=1.8,<2.0
 langgraph-checkpoint-sqlite>=3.2,<4.0
 
-# F7 起追加：fastapi、uvicorn、httpx
+# F7 起追加：fastapi、uvicorn、httpx（httpx 供 TestClient）
+fastapi>=0.115,<1.0
+uvicorn>=0.30,<1.0
+httpx>=0.27,<1.0
