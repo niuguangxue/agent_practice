@@ -1,11 +1,13 @@
 # english_coach
 
-英语陪练 Agent 练习，按 L0 → L3 递进，手写 tool loop，不接 Agent 框架。
+英语陪练 Agent 练习，按 L0 → L4 递进，手写 tool loop，不接 Agent 框架。
 
 - L0：[`coach_l0.py`](english_coach/coach_l0.py) —— 单工具 `lookup_word` 跑通最小闭环。
 - L1：[`coach_l1.py`](english_coach/coach_l1.py) —— 新增 `check_grammar`，练习双工具选择。
 - L2：[`coach_l2.py`](english_coach/coach_l2.py) —— 新增写工具 `add_word`，SQLite 持久化、幂等与查词流水。
 - L3：[`coach_l3.py`](english_coach/coach_l3.py) —— 新增错题归并 `mistakes` 与 `get_mistakes`，跨会话记忆。
+- L4：[`eval_l4.py`](english_coach/eval_l4.py) —— 固定测试集评估：工具选择、语法判分、越界拒答信号。
+- L5：[`coach_l5_web.py`](english_coach/coach_l5_web.py) —— 本地 Web 聊天界面 + 工具调用时间轴，支持多轮对话。
 
 主流程：用户问题 → 模型选工具 → 本地执行 → 结果回填 → 模型作答。
 
@@ -41,3 +43,21 @@
 - 跨进程持久化：退出重开后 `get_mistakes` 仍能读到数据，才算长期记忆。
 - 最大坑：模型可能跳过 `get_mistakes` 直接编题且回答很像，必须看终端是否真的打印工具调用。
 - 已知噪声：模型生成的 `pattern` 可能同义不同名（如 `since_duration` / `since_with_duration`），后续可用别名归一表合并；间隔重复（next_review）留待下一步。
+
+## L4 新增
+
+- 评估脚本 [`eval_l4.py`](english_coach/eval_l4.py) 复用 L3 的工具与提示词，但自带 trace 循环记录“第一个选中的工具 / 语法 `has_error` / 是否误调工具”。
+- 三组固定用例：`routing`（10 条工具选择）、`grammar`（10 条已知对错句）、`refusal`（5 条越界请求）。
+- 工具选择与语法判分可自动算准确率；拒答质量无法靠关键词可靠判定，只给“误调工具 / 疑似编造 / 待人工复核”信号，逐条看回答，不把规则命中当成确定结论。
+- 评估写库隔离到 `data/eval_l4.db` 并默认重建，不污染真实 `coach.db`；单条 429/超时记为 `ERROR`，不中断整组。
+- 报告 JSON 存 `data/eval_reports/`（已被 `.gitignore` 忽略）；`--selftest` 离线校验判定函数，`--only/--limit` 分组限量运行。
+- 用例串行调用模型，首轮可能 20s 以上，全量较慢属正常；脚本实时打印每轮耗时，单请求 30s 超时即记为 `ERROR`，避免长时间无输出。建议先 `--limit 3` 冒烟。
+
+## L5 新增
+
+- [`coach_l5_web.py`](english_coach/coach_l5_web.py) 用标准库 `http.server` 起 Web 服务（无额外依赖）：`.venv/bin/python english_coach/coach_l5_web.py`，打开 `http://127.0.0.1:8765`。
+- 页面结构/样式/脚本独立在 [`static/index.html`](english_coach/static/index.html)，后端只负责会话与 `/api/chat`、`/api/reset`；改前端后刷新浏览器即生效，无需重启。
+- 浏览器聊天，每轮展示工具调用时间轴：模型轮次、工具名、参数摘要、完整返回 JSON、各步耗时；面试演示不用看终端代码。
+- 服务端按 `session_id` 维护短期多轮历史（支持“把它记下来”的指代），按 user 边界只保留最近 10 轮，避免拆散 `tool_calls`/`tool` 配对；跨进程长期记忆仍是 L2/L3 的 SQLite。
+- 本轮模型请求失败时不把半成品消息写入历史，防止下一轮因消息配对缺失报 400。
+- 默认绑定 `127.0.0.1` 仅本机访问；需要手机局域网访问时把 `HOST` 改为 `0.0.0.0` 并自行评估风险。

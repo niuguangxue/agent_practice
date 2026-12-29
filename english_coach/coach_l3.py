@@ -359,6 +359,7 @@ def dispatch(name: str, arguments: str) -> dict:
 
 
 # ---- 6. 手写 Agent 循环 ----
+# 你是谁，能做什么，不能做什么，输出格式是什么
 SYSTEM_PROMPT = (
     "你是简洁的英语陪练，用中文讲解。"
     "查单词释义、近义词辨析时调用 lookup_word；"

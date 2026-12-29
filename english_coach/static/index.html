@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英语陪练 Agent · L5</title>
+<style>
+  :root {
+    --bg:#f4f6fa; --panel:#ffffff; --ink:#1f2937; --muted:#6b7280;
+    --line:#e5e7eb; --brand:#2563eb; --brand-soft:#eff4ff;
+    --tool:#0f766e; --tool-soft:#ecfdf5; --err:#dc2626; --err-soft:#fef2f2;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+  header { position:sticky; top:0; z-index:2; background:var(--panel);
+    border-bottom:1px solid var(--line); padding:12px 20px;
+    display:flex; align-items:center; gap:14px; }
+  header h1 { font-size:16px; margin:0; }
+  header .sub { font-size:12px; color:var(--muted); }
+  header .spacer { flex:1; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--line);
+    background:#fff; border-radius:8px; padding:7px 14px; color:var(--ink); }
+  button:hover { border-color:var(--brand); color:var(--brand); }
+  main { max-width:880px; margin:0 auto; padding:20px 16px 110px; }
+  .msg { display:flex; margin:14px 0; }
+  .msg.user { justify-content:flex-end; }
+  .bubble { max-width:78%; padding:11px 14px; border-radius:14px;
+    line-height:1.65; white-space:pre-wrap; word-break:break-word; font-size:14.5px; }
+  .user .bubble { background:var(--brand); color:#fff; border-bottom-right-radius:4px; }
+  .assistant { flex-direction:column; align-items:flex-start; }
+  .assistant .bubble { background:var(--panel); border:1px solid var(--line);
+    border-bottom-left-radius:4px; }
+  .meta { font-size:11.5px; color:var(--muted); margin:6px 2px 0; }
+  .err { margin-top:8px; background:var(--err-soft); color:var(--err);
+    border:1px solid #fecaca; border-radius:8px; padding:8px 11px;
+    font-size:13px; white-space:pre-wrap; }
+  .trace { width:100%; margin-top:9px; border:1px solid var(--line);
+    border-radius:10px; background:#fbfcfe; padding:9px 11px; }
+  .trace-title { font-size:11.5px; letter-spacing:.08em; color:var(--muted);
+    text-transform:uppercase; margin-bottom:7px; }
+  .ev { position:relative; padding:7px 0 7px 18px; border-left:2px solid var(--line);
+    margin-left:5px; }
+  .ev:last-child { border-left-color:transparent; }
+  .ev::before { content:""; position:absolute; left:-5px; top:13px; width:8px; height:8px;
+    border-radius:50%; background:var(--brand); }
+  .ev.tool::before { background:var(--tool); }
+  .ev.fail::before { background:var(--err); }
+  .ev-head { font-size:12.5px; display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+  .tag { font-family:var(--mono); font-size:10.5px; font-weight:700; padding:1px 7px;
+    border-radius:5px; background:var(--brand-soft); color:var(--brand); }
+  .tag.tool { background:var(--tool-soft); color:var(--tool); }
+  .tag.fail { background:var(--err-soft); color:var(--err); }
+  .fname { font-family:var(--mono); font-weight:600; }
+  .args { font-family:var(--mono); color:var(--muted); font-size:11.5px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:420px; }
+  .dur { color:var(--muted); font-size:11px; margin-left:auto; }
+  details { margin-top:5px; }
+  summary { cursor:pointer; font-size:11.5px; color:var(--brand); user-select:none; }
+  pre { background:#0f172a; color:#e2e8f0; padding:10px 12px; border-radius:8px;
+    font-family:var(--mono); font-size:11.5px; line-height:1.5; overflow:auto;
+    max-height:280px; margin:6px 0 0; white-space:pre-wrap; word-break:break-word; }
+  .composer { position:fixed; bottom:0; left:0; right:0; background:linear-gradient(transparent,var(--bg) 30%);
+    padding:18px 16px 22px; }
+  .composer-inner { max-width:880px; margin:0 auto; display:flex; gap:10px; }
+  textarea { flex:1; resize:none; border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; font:inherit; font-size:14.5px; height:48px; background:#fff; }
+  textarea:focus { outline:none; border-color:var(--brand); }
+  .send { background:var(--brand); color:#fff; border:none; border-radius:12px;
+    padding:0 22px; font-size:14px; }
+  .send:disabled { opacity:.5; cursor:not-allowed; }
+  .typing { color:var(--muted); font-size:13px; padding:4px 2px; }
+  .hint { text-align:center; color:var(--muted); font-size:12.5px; margin-top:30px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>英语陪练 Agent <span class="sub">L5 · 工具调用可视化</span></h1>
+    <div class="sub">多工具路由 · 错题/生词持久化 · 短期多轮记忆</div>
+  </div>
+  <div class="spacer"></div>
+  <button id="newBtn">新对话</button>
+</header>
+
+<main id="chat">
+  <div class="hint">试试：<br>“since 和 for 怎么区分？”　·　“I have been learning English since three years. 对吗？”<br>“把 rabbit 记到生词本”　·　“今天我该练什么？”</div>
+</main>
+
+<div class="composer">
+  <div class="composer-inner">
+    <textarea id="input" placeholder="输入英语句子或问题，Enter 发送，Shift+Enter 换行"></textarea>
+    <button class="send" id="sendBtn">发送</button>
+  </div>
+</div>
+
+<script>
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('sendBtn');
+const newBtn = document.getElementById('newBtn');
+let sid = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random();
+let busy = false;
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = text;
+  return node;
+}
+
+function addUser(text) {
+  const row = el('div', 'msg user');
+  row.appendChild(el('div', 'bubble', text));
+  chat.appendChild(row);
+  window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'});
+}
+
+function renderTrace(events) {
+  const trace = el('div', 'trace');
+  trace.appendChild(el('div', 'trace-title', '工具调用轨迹'));
+  events.forEach(ev => {
+    if (ev.type === 'model') {
+      const row = el('div', 'ev' + (ev.failed ? ' fail' : ''));
+      const head = el('div', 'ev-head');
+      head.appendChild(el('span', 'tag' + (ev.failed ? ' fail' : ''), ev.failed ? 'ERROR' : 'LLM'));
+      head.appendChild(el('span', '', '模型第 ' + ev.round + ' 轮'));
+      if (!ev.failed && ev.tool_count > 0)
+        head.appendChild(el('span', '', '请求 ' + ev.tool_count + ' 个工具调用'));
+      const dur = el('span', 'dur', (ev.duration_ms / 1000).toFixed(1) + 's');
+      head.appendChild(dur);
+      row.appendChild(head);
+      trace.appendChild(row);
+    } else if (ev.type === 'tool') {
+      const row = el('div', 'ev tool' + (ev.is_error ? ' fail' : ''));
+      const head = el('div', 'ev-head');
+      head.appendChild(el('span', 'tag tool' + (ev.is_error ? ' fail' : ''), ev.is_error ? 'ERROR' : 'TOOL'));
+      head.appendChild(el('span', 'fname', ev.name));
+      head.appendChild(el('span', 'args', ev.arguments || ''));
+      head.appendChild(el('span', 'dur', (ev.duration_ms / 1000).toFixed(2) + 's'));
+      row.appendChild(head);
+
+      const det = el('details');
+      det.open = true;
+      det.appendChild(el('summary', '', '查看返回结果'));
+      det.appendChild(el('pre', '', ev.result || ''));
+      row.appendChild(det);
+      trace.appendChild(row);
+    }
+  });
+  return trace;
+}
+
+function addAssistant(reply, events, error, totalMs) {
+  const row = el('div', 'msg assistant');
+  const bubble = el('div', 'bubble');
+  bubble.textContent = reply || (error ? '本轮请求失败，未生成回答。' : '（空回答）');
+  row.appendChild(bubble);
+  if (events && events.length) row.appendChild(renderTrace(events));
+  if (error) row.appendChild(el('div', 'err', '⚠ ' + error));
+  if (totalMs != null) row.appendChild(el('div', 'meta', '总耗时 ' + (totalMs / 1000).toFixed(1) + 's'));
+  chat.appendChild(row);
+  window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'});
+}
+
+function addTyping() {
+  const row = el('div', 'msg assistant');
+  const tip = el('div', 'typing', '思考中…（首次模型响应可能需要 20 秒以上）');
+  row.appendChild(tip);
+  chat.appendChild(row);
+  window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'});
+  return row;
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text || busy) return;
+  busy = true; sendBtn.disabled = true; input.value = '';
+  addUser(text);
+  const typing = addTyping();
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({session_id: sid, message: text})
+    });
+    const data = await resp.json();
+    typing.remove();
+    if (!resp.ok) {
+      addAssistant('', [], data.error || ('HTTP ' + resp.status), null);
+    } else {
+      sid = data.session_id || sid;
+      addAssistant(data.reply, data.events, data.error, data.total_ms);
+    }
+  } catch (e) {
+    typing.remove();
+    addAssistant('', [], '网络或服务异常：' + e, null);
+  } finally {
+    busy = false; sendBtn.disabled = false; input.focus();
+  }
+}
+
+sendBtn.addEventListener('click', send);
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+newBtn.addEventListener('click', async () => {
+  try {
+    await fetch('/api/reset', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({session_id: sid})
+    });
+  } catch (e) {}
+  sid = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random();
+  chat.innerHTML = '<div class="hint">已开始新对话。</div>';
+  input.focus();
+});
+input.focus();
+</script>
+</body>
+</html>
