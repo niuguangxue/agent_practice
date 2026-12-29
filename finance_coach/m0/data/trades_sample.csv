@@ -1,0 +1,4 @@
+trade_date,code,name,side,quantity,price,fee,currency
+2026-12-01,518880,黄金ETF,BUY,1000,5.00,5.00,CNY
+2026-12-10,518880,黄金ETF,BUY,500,5.20,5.00,CNY
+2026-12-15,518880,黄金ETF,SELL,600,5.40,5.00,CNY
