@@ -9,7 +9,7 @@
 | 阶段 | 主题 | 关键能力 | 状态 |
 | --- | --- | --- | --- |
 | F0 | [图基础](./f0_graph_basics/) | State/节点/边/条件路由/reducer/重试环 | ✅ |
-| F1 | Agent 工具循环 | `bind_tools`、ToolNode、ReAct 循环、熔断、只读护栏 | ⬜ |
+| F1 | [Agent 工具循环](./f1_react_tools/) | `bind_tools`、ToolNode、ReAct 循环、熔断、只读护栏 | ✅ |
 | F2 | 持久化与恢复 | SqliteSaver、`thread_id`、checkpoint、跨进程续跑 | ⬜ |
 | F3 | 人机协同 | `interrupt`、`Command(resume=...)`、审批与改数 | ⬜ |
 | F4 | 可靠性 | 重试退避、幂等、事务、检查点重放、故障注入 | ⬜ |
@@ -37,4 +37,4 @@ cd agent_practice
 - `finance_coach/m6`：跨天工作流、as-of 快照、摘要降级。
 - `finance_coach/m7`：FastAPI + SSE，F7 服务化时复用经验。
 
-F0–F1 先用确定性模拟，避免被旧项目路径和数据库绑死；F2/F4 起再通过适配层接入真实内核。
+F0 用确定性模拟讲清图概念；F1 已通过 `common/finance_tools.py` 适配层复用 M2 只读工具（读 CSV）；F2/F4 起再接 M3/M6 的持久化同步与跨天状态。

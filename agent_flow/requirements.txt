@@ -1,7 +1,7 @@
-# F0 仅需 LangGraph 1.x
+# F0–F1 依赖（当前环境均已安装）
 langgraph>=1.3,<2.0
+langchain-openai>=1.8,<2.0
 
-# F1 起按需追加（当前环境已安装，暂不强制）：
-# langchain-openai>=1.8,<2.0
-# F2：langgraph-checkpoint-sqlite>=3.2,<4.0
-# F7：fastapi、uvicorn、httpx
+# F2 起追加：
+# langgraph-checkpoint-sqlite>=3.2,<4.0
+# F7 起追加：fastapi、uvicorn、httpx
