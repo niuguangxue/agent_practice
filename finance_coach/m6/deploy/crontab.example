@@ -1,0 +1,19 @@
+# M6 定时任务示例（教学用，不会自动安装）。
+#
+# 安装方式：
+#   1. 先准备好 deploy/run_daily.sh 并 chmod +x；
+#   2. 复制下面这行，执行 `crontab -e` 粘贴保存；
+#   3. 用 `crontab -l` 确认。
+#
+# 分 时 日 月 周；1-5 表示周一到周五。
+# A 股 15:00 收盘，这里留半小时等数据/CSV 更新；本练习读取的是本地示例 CSV，
+# 并不接实时行情，时间点仅用于演示调度。
+
+30 16 * * 1-5 /Users/aniu/Documents/doubao/ai/agent_practice/finance_coach/m6/deploy/run_daily.sh
+
+# 说明：
+# - 关键步骤（计算/落库）失败时 run_daily.py 以退出码 1 结束，cron 会发本地邮件；
+#   也可在脚本里接告警。摘要失败、缺价只产生 warning，不算进程失败。
+# - macOS 若到点电脑睡眠，cron 可能不补跑；需要错过补跑可改用 launchd
+#   （StartCalendarInterval + RunAtLoad），或开机后手动按日期补跑：
+#   .venv/bin/python finance_coach/m6/run_daily.py --date YYYY-MM-DD

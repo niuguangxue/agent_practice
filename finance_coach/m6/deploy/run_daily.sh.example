@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# M6 每日复盘启动脚本示例。
+# 用法：
+#   cp finance_coach/m6/deploy/run_daily.sh.example \
+#      finance_coach/m6/deploy/run_daily.sh
+#   chmod +x finance_coach/m6/deploy/run_daily.sh
+# 然后按本机路径/密钥情况修改。该脚本不要提交真实密钥。
+set -euo pipefail
+
+PROJECT_DIR="/Users/aniu/Documents/doubao/ai/agent_practice"
+cd "$PROJECT_DIR"
+
+# cron/launchd 不会像交互终端那样自动加载 ~/.zshrc。
+# 若要使用 LLM 摘要（而非 --no-llm 模板），需要让 DOUBAO_API_KEY2 可见，例如：
+#   source "$HOME/.zshrc"
+# 或在调度器环境中显式注入，切勿把真实 key 写进被 git 跟踪的文件。
+
+LOG_DIR="finance_coach/m6/data/logs"
+mkdir -p "$LOG_DIR"
+LOG_FILE="$LOG_DIR/$(date +%F).log"
+
+# 不传 --date 时默认今天；也可在手动补跑时追加参数，例如：
+#   ./run_daily.sh --date 2026-12-10 --no-llm
+.venv/bin/python finance_coach/m6/run_daily.py "$@" >> "$LOG_FILE" 2>&1
